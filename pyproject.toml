@@ -1,0 +1,18 @@
+# Python 依赖由 uv 管：第一次运行 `uv run --project <本仓库> …` 时自动装好 Python 和这些包（放在本仓库的 .venv，下载缓存在 uv 自己的目录），之后秒开。
+[project]
+name = "edu-video-kit"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+  "edge-tts>=7.3",      # 配音（免费，联网）
+  "mcp>=2.3",           # 课标核查 MCP
+  "pydantic>=2.14",
+  "jieba>=0.42",
+  "numpy>=2.0",         # 配音、配乐、数字人、字幕脚本
+  "Pillow>=11.0",
+  "pypinyin>=0.55",
+  "requests>=2.32",
+]
+
+[tool.uv]
+package = false

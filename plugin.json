@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "edu-video-kit",
+  "version": "0.1.0",
+  "description": "老师说一句话，做出带配音、动画、数字人老师、配乐和字幕的教学短视频，以及抖音、B站、小红书的发布文案；讲到的知识点查课标资料、逐条标出处。",
+  "author": {
+    "name": "edu-video-kit"
+  },
+  "repository": "https://github.com/jiangxianwen2002-oss/edu-video-kit",
+  "keywords": [
+    "education",
+    "video",
+    "teacher",
+    "教学视频"
+  ]
+}

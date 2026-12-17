@@ -1,0 +1,10 @@
+{
+  "name": "edu-video-kit",
+  "private": true,
+  "description": "教学短视频 Skill 用到的 Node 包：playwright 截图和逐帧渲染（用电脑上的 Chrome / Edge，不另外下载浏览器），DiceBear 画卡通老师",
+  "dependencies": {
+    "@dicebear/core": "^9.4.3",
+    "@dicebear/micah": "^9.4.3",
+    "playwright": "1.65.1"
+  }
+}

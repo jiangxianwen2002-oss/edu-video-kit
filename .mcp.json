@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "curriculum": {
+      "command": "uv",
+      "args": ["run", "--quiet", "--project", "${CLAUDE_PLUGIN_ROOT}", "python", "${CLAUDE_PLUGIN_ROOT}/mcp/curriculum/server.py"]
+    }
+  }
+}

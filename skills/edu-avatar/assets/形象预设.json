@@ -1,0 +1,8 @@
+{
+ "男·短发·眼镜·衬衫": {"hair": "fonze", "hairColor": "2c1b18", "glasses": "square", "shirt": "collared", "shirtColor": "25557c", "baseColor": "f9c9b6", "eyebrows": "up", "背景": "ffe7a3"},
+ "女·长发·毛衣": {"hair": "full", "hairColor": "2c1b18", "shirt": "crew", "shirtColor": "65c9ff", "baseColor": "f9c9b6", "eyebrows": "eyelashesUp", "背景": "cfe8ff"},
+ "女·短发·圆眼镜": {"hair": "pixie", "hairColor": "4a312c", "glasses": "round", "shirt": "collared", "shirtColor": "c2410c", "baseColor": "ac6651", "eyebrows": "eyelashesUp", "背景": "d9f2d0"},
+ "男·侧分·毛衣": {"hair": "dannyPhantom", "hairColor": "2c1b18", "shirt": "crew", "shirtColor": "3c4f5c", "baseColor": "ac6651", "eyebrows": "up", "背景": "f8d7e6"},
+ "女·侧分短发": {"hair": "turban", "hairColor": "2c1b18", "shirt": "open", "shirtColor": "ff5c5c", "baseColor": "f9c9b6", "eyebrows": "eyelashesUp", "earrings": "stud", "背景": "e8e0ff"},
+ "男·白发·圆眼镜": {"hair": "dougFunny", "hairColor": "e8e1e1", "glasses": "round", "facialHair": "scruff", "facialHairColor": "9e9e9e", "shirt": "collared", "shirtColor": "3c3c3c", "baseColor": "f9c9b6", "eyebrows": "up", "背景": "ffe7a3"}
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "curriculum": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--quiet",
+        "--project",
+        "${PLUGIN_ROOT}",
+        "python",
+        "${PLUGIN_ROOT}/mcp/curriculum/server.py"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "edu-video-kit",
+  "owner": {
+    "name": "edu-video-kit"
+  },
+  "plugins": [
+    {
+      "name": "edu-video-kit",
+      "source": "./",
+      "description": "教学短视频：一句话出片、决策模式、批量、改片；课标核查 MCP"
+    }
+  ],
+  "description": "教学短视频 Skill：老师说一句话出片，带课标出处核查"
+}

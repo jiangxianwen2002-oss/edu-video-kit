@@ -1,0 +1,23 @@
+{
+ "百炼key文件": "~/.dashscope_key",
+ "百炼地址": "https://dashscope.aliyuncs.com",
+ "检索向量模型": "qwen3.7-text-embedding",
+ "检索重排模型": "qwen3.7-text-rerank",
+ "默认配音音色": "zh-CN-XiaoxiaoNeural",
+ "声音复刻模型": "cosyvoice-v3.5-plus",
+ "照片数字人模型": "videoretalk",
+ "生成老师照片模型": "qwen-image-3.0-pro",
+ "听音频模型": "qwen3.8-omni-flash",
+ "说明": {
+  "怎么用": "各 Skill 自己调用的模型和服务都在这一个文件里改，不用动代码。脚本找它的顺序：环境变量 EDU_MODEL_CONFIG 指定的文件 → 从当前目录往上找 → 从脚本位置往上找；都没有或某项没写，就用代码里的默认值。key 本身不写在这里，只写 key 文件放在哪（环境变量 DASHSCOPE_API_KEY 优先）。驱动 Skill 的主模型（agent 用哪个模型）不在这里，归运行环境自己配。",
+  "百炼key文件": "阿里云百炼（北京地域）key 放在哪个文件",
+  "百炼地址": "百炼接口的根地址",
+  "检索向量模型": "课标 MCP 语义检索（curriculum-mcp）。换了模型，资料库里已有的向量要重建（维度可能不同）",
+  "检索重排模型": "课标 MCP 检索结果重排（curriculum-mcp）",
+  "默认配音音色": "edge-tts 音色名，需求没指定音色时用，免费不用 key（edu-video）",
+  "声音复刻模型": "复刻老师声音时的目标模型；已复刻的老师按档案.json 里记的模型配音（edu-video）",
+  "照片数字人模型": "老师照片做成会说话的视频（edu-avatar）",
+  "生成老师照片模型": "按描述生成虚构老师照片（edu-avatar）",
+  "听音频模型": "往曲库加曲子时听曲子定情绪（edu-music）"
+ }
+}
