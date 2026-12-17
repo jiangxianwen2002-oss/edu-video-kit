@@ -67,7 +67,8 @@ def deliver(OUT, 课题, plats=None):
         if pub.get('正文'): txt += ['**正文**：', '', pub['正文'], '']
         (q / '发布文案.md').write_text('\n'.join(txt))
         info = probe(q / '成片.mp4')
-        lines += [f'## {pl}', '', f'- 成片：{info["时长"]} 秒，{info["尺寸"]}，{info["帧率"]} fps' + ('' if info['有声音'] else '，**没有声音**') + f'（交付/{pl}/成片.mp4）',
+        lines += [f'## {pl}', '', f'- 发布文案：标题「{pub.get("标题", "")}」；话题 {" ".join("#" + t.lstrip("#") for t in pub.get("话题", []))}；简介「{pub.get("简介", "")}」',
+                  f'- 成片：{info["时长"]} 秒，{info["尺寸"]}，{info["帧率"]} fps' + ('' if info['有声音'] else '，**没有声音**') + f'（交付/{pl}/成片.mp4）',
                   f'- 封面：{"有" if (q / "封面.png").exists() else "**没有**"}']
         pace = pacing(d, info['时长'])
         if pace:
@@ -80,10 +81,16 @@ def deliver(OUT, 课题, plats=None):
             lines.append('- 出处表：' + '、'.join(f'{k} {v}' for k, v in cnt.items()))
             lines += [f'  - 要改：{b}' for b in bad]
             unsure = re.search(r'拿不准[:：]\s*(.+)', md); unsure = [] if not unsure or unsure.group(1).strip() in ('无', '') else re.findall(r'l\d+[a-z]?', unsure.group(1))
-            rows = {}   # 句号 → 旁白
+            rows, srcs = {}, []   # 句号 → 旁白；已校验那些对的是哪几份资料
             for r in md.splitlines():
                 c = [x.strip() for x in r.replace('\\|', '\x00').strip('|').split('|')]
                 if r.startswith('| l') and len(c) > 1: rows[c[0]] = c[1].replace('\x00', '|')
+                if r.startswith('| l') and len(c) > 4 and c[3] == '已校验':
+                    m = re.search(r'《[^》]+》|[^\s|（(，。；;：:]*?[一二三四五六七八九]年级[上下]册', c[4])   # 教材「人教版数学八年级下册」或老师的文件《…》
+                    name = m.group(0) if m else (c[4].split()[0] if '条目' in c[4] else '')   # 老师存进库的资料：出处开头就是资料名
+                    if name and name not in srcs: srcs.append(name)
+            if srcs: lines.append('- 已校验的出处：' + '；'.join(srcs[:4]))
+            if cnt.get('已验算'): lines.append(f'- 例子和推算：{cnt["已验算"]} 处都验算过')
             if '资料库里没有这门课的资料' in md:   # 没资料的学科：不逐句请老师确认，只说拿不准的
                 lines.append('  - 这门课资料库里还没有课本，课本结论都没法对出处（已按常识核过）' + ('；拿不准：' + '；'.join(f'{i}「{rows.get(i, "")}」' for i in unsure) if unsure else '，没有拿不准的'))
             else:
