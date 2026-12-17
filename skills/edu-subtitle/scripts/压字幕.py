@@ -73,13 +73,15 @@ def find(p):
 font_path = find(ST['字体']) or next((find(f) for f in FONTS if find(f)), None)
 if ST['字体'] and not find(ST['字体']): NOTE.append(f'找不到字体「{ST["字体"]}」，改用 {Path(font_path).name if font_path else "（无）"}')
 if not font_path: sys.exit('找不到中文字体：用 --字体 指定一个 .ttf/.ttc')
-back_path = next((p for p in [find('fonts/NotoSansSC.ttf'), FONTS[1], '/System/Library/Fonts/Supplemental/Arial Unicode.ttf'] if p and Path(p).exists()), font_path)
+BACKS = [find('fonts/NotoSansSC.ttf'), FONTS[1], find('fonts/Inter.ttf'),            # 主字体缺的字依次到这些字体里找：Inter 有音标等拉丁扩展
+         '/System/Library/Fonts/Supplemental/Arial Unicode.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'C:/Windows/Fonts/seguisym.ttf', 'C:/Windows/Fonts/segoeui.ttf']
+back_paths = list(dict.fromkeys(p for p in BACKS if p and Path(p).exists() and p != font_path))
 def load(path):
     f = ImageFont.truetype(path, SZ)
     try: f.set_variation_by_axes([700])            # 可变字体（如思源黑体）默认可能是最细一档，字幕用粗体
     except Exception: pass
     return f
-font, back = load(font_path), load(back_path)
+font, backs = load(font_path), [load(p) for p in back_paths]
 _tofu, _has = {}, {}
 def has(f, ch):
     """这个字体里有没有这个字（和「缺字方框」比画出来的样子）"""
@@ -107,6 +109,7 @@ def clauses(t):
     out, cur, no = [], '', keep(t)
     for k, ch in enumerate(t):
         cur += ch
+        if ch == '\n': out.append(cur); cur = ''; continue      # 台词里手动换的行：在这里断开
         nxt = t[k + 1] if k + 1 < len(t) else ''
         if ch in PUNCT and k + 1 not in no and nxt not in PUNCT and not (ch in '.,:' and t[k - 1:k].isdigit() and nxt.isdigit()):
             out.append(cur); cur = ''
@@ -126,12 +129,14 @@ def cards(t):
     parts, pos = [], 0
     for c in clauses(t.strip()):
         for x in pieces(c.strip()):
-            if x: i = t.find(x, pos); parts.append((x, i)); pos = i + len(x)
+            if x: i = t.find(x, pos); parts.append([x, i, False]); pos = i + len(x)
+        if c.endswith('\n') and parts: parts[-1][2] = True
     lines, cur, s0 = [], '', 0
-    for p, i in parts:
+    for p, i, brk in parts:
         if cur and wlen(cur + p) > N: lines.append((cur, s0)); cur = ''
         if not cur: s0 = i
         cur += p
+        if brk: lines.append((cur, s0)); cur = ''
     if cur: lines.append((cur, s0))
     out = []
     for k in range(0, len(lines), ML):
@@ -140,10 +145,10 @@ def cards(t):
     return out
 
 def segs(line):
-    """按字体切段：主字体缺的字换后备字体"""
+    """按字体切段：主字体缺的字依次换后备字体（都没有就还用主字体）"""
     out = []
     for ch in line:
-        f = font if has(font, ch) or not has(back, ch) else back
+        f = font if has(font, ch) else next((b for b in backs if has(b, ch)), font)
         if out and out[-1][1] is f: out[-1][0] += ch
         else: out.append([ch, f])
     return out

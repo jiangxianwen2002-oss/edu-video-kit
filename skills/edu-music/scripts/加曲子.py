@@ -19,7 +19,7 @@ def 配置(键, 默认):
 
 def 百炼key():
     kf = Path(配置('百炼key文件', '~/.dashscope_key')).expanduser()
-    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text().strip() if kf.exists() else '')
+    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text(encoding='utf-8').strip() if kf.exists() else '')
 
 MOODS = ['轻快', '平静', '思考', '温暖', '俏皮']
 ap = argparse.ArgumentParser()

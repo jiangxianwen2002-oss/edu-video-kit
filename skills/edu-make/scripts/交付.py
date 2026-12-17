@@ -35,12 +35,12 @@ def pacing(d, dur):
     """旁白有多满：字数 / 全片时长、说话时间占全片多少、句与句之间平均停多久（从配音的实测时间算）。"""
     f = d / 'build/tts/timing.json'
     if not f.exists() or not dur: return None
-    L = json.loads(f.read_text())['lines']
-    chars = sum(len(re.sub(r'[\s，。？！、,.?!：:；;“”"‘’（）()《》—…-]', '', x.get('say', ''))) for x in L)
+    L = json.loads(f.read_text(encoding='utf-8'))['lines']
+    chars = round(sum(len(re.findall(r'[\u3400-\u9fff]', x.get('say', ''))) + 1.5 * len(re.findall(r'[A-Za-z0-9]+', x.get('say', ''))) for x in L))   # 和铺配音.py 一样：英文一个词按 1.5 字
     speak = sum(max(0, x.get('offset', 0) - x.get('onset', 0)) for x in L)
     tl = d / 'build/timeline.json'; gaps = []
     if tl.exists():
-        t = json.loads(tl.read_text()); t = t.get('lines', t) if isinstance(t, dict) else t
+        t = json.loads(tl.read_text(encoding='utf-8')); t = t.get('lines', t) if isinstance(t, dict) else t
         st = sorted((x['start'], x['end']) for x in t if 'start' in x)
         gaps = [b[0] - a[1] for a, b in zip(st, st[1:])]
     return {'字数': chars, '每秒字数': round(chars / dur, 1), '说话占比': round(speak / dur, 2), '句间停': round(sum(gaps) / len(gaps), 1) if gaps else None}
@@ -60,12 +60,12 @@ def deliver(OUT, 课题, plats=None):
         q.mkdir(parents=True)
         for s, t in [('out/成片.mp4', '成片.mp4'), ('out/封面.png', '封面.png'), ('核对/出处表.md', '出处表.md')]:
             if (d / s).exists(): shutil.copy(d / s, q / t)
-        pub = json.loads((d / '发布.json').read_text()) if (d / '发布.json').exists() else {}
+        pub = json.loads((d / '发布.json').read_text(encoding='utf-8')) if (d / '发布.json').exists() else {}
         cov = pub.get('封面') or {}
         txt = [f'# {pl} 发布文案', '', f'**标题**：{pub.get("标题", "")}', '', f'**封面**：{cov.get("大字", "")}／{cov.get("副标题", "")}', '',
                f'**话题**：{" ".join("#" + t.lstrip("#") for t in pub.get("话题", []))}', '', f'**简介**：{pub.get("简介", "")}', '']
         if pub.get('正文'): txt += ['**正文**：', '', pub['正文'], '']
-        (q / '发布文案.md').write_text('\n'.join(txt))
+        (q / '发布文案.md').write_text('\n'.join(txt), encoding='utf-8')
         info = probe(q / '成片.mp4')
         lines += [f'## {pl}', '', f'- 发布文案：标题「{pub.get("标题", "")}」；话题 {" ".join("#" + t.lstrip("#") for t in pub.get("话题", []))}；简介「{pub.get("简介", "")}」',
                   f'- 成片：{info["时长"]} 秒，{info["尺寸"]}，{info["帧率"]} fps' + ('' if info['有声音'] else '，**没有声音**') + f'（交付/{pl}/成片.mp4）',
@@ -77,7 +77,7 @@ def deliver(OUT, 课题, plats=None):
                          + ('（<span style="color:red">偏满，学生可能跟不上</span>：建议每秒约 3 字、说话不超过 75%）' if warn else ''))
             extra['节奏'][pl] = pace
         if (q / '出处表.md').exists():
-            md = (q / '出处表.md').read_text(); cnt, bad, check = table_flags(md)
+            md = (q / '出处表.md').read_text(encoding='utf-8'); cnt, bad, check = table_flags(md)
             lines.append('- 出处表：' + '、'.join(f'{k} {v}' for k, v in cnt.items()))
             lines += [f'  - 要改：{b}' for b in bad]
             unsure = re.search(r'拿不准[:：]\s*(.+)', md); unsure = [] if not unsure or unsure.group(1).strip() in ('无', '') else re.findall(r'l\d+[a-z]?', unsure.group(1))
@@ -108,7 +108,7 @@ if __name__ == '__main__':
     a = ap.parse_args()
     OUT = Path(a.out).resolve()
     ti = next((p for p in (OUT / '制作过程/2_平台/TEACHER_INPUT.md', OUT / '2_平台/TEACHER_INPUT.md') if p.exists()), OUT / '2_平台/TEACHER_INPUT.md')
-    topic = a.topic or (ti.read_text().split('\n')[2].strip() if ti.exists() else OUT.name)
+    topic = a.topic or (ti.read_text(encoding='utf-8').split('\n')[2].strip() if ti.exists() else OUT.name)
     sys.path.insert(0, str(Path(__file__).resolve().parent)); from 检查 import check
     bad = [(w, f) for ok_, w, f in check(OUT) if not ok_]
     if bad:   # 没照流程做完的不交付：先补

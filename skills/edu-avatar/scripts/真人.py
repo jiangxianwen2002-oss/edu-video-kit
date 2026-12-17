@@ -22,7 +22,7 @@ def 配置(键, 默认):
 
 def 百炼key():
     kf = Path(配置('百炼key文件', '~/.dashscope_key')).expanduser()
-    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text().strip() if kf.exists() else '')
+    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text(encoding='utf-8').strip() if kf.exists() else '')
 
 API, MODEL, MAXLEN = 配置('百炼地址', 'https://dashscope.aliyuncs.com') + '/api/v1', 配置('照片数字人模型', 'videoretalk'), 110.0
 ap = argparse.ArgumentParser()
@@ -66,7 +66,7 @@ if fb:
 crop = f'crop={side}:{side}:{int(cx0)}:{int(cy0)}'
 # 脸在说话视频里的位置（占画面的比例），交给 导师.py 按脸取头肩
 face_note = Path(a.out + '.脸.json')
-if fb: face_note.write_text(json.dumps([(fx - cx0) / side, (fy - cy0) / side, fw / side, fh / side]))
+if fb: face_note.write_text(json.dumps([(fx - cx0) / side, (fy - cy0) / side, fw / side, fh / side]), encoding='utf-8')
 else: face_note.unlink(missing_ok=True)
 base = cache / f'底片_{ph}.mp4'
 if not base.exists():
@@ -118,6 +118,6 @@ for i, g in enumerate(segs):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(g['mp4']), '-vf', f'fps=25,tpad=stop_mode=clone:stop_duration={g["d"]}', '-t', f'{g["d"]:.3f}',
                     '-an', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', str(p)], check=True)
     parts.append(p)
-(tmp / '清单.txt').write_text(''.join(f"file '{p}'\n" for p in parts))
+(tmp / '清单.txt').write_text(''.join(f"file '{p}'\n" for p in parts), encoding='utf-8')
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', str(tmp / '清单.txt'), '-c', 'copy', a.out], check=True)
 print(f'说话视频：{a.out}（{len(segs)} 段，{D:.1f} 秒）')

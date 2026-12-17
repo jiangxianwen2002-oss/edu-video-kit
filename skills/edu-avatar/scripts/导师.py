@@ -71,7 +71,7 @@ if PHOTO:
     shadow.filter(ImageFilter.GaussianBlur(10)).save(tmp / 'shadow.png')
     crop = "crop='min(iw,ih)':'min(iw,ih)':(iw-min(iw\\,ih))/2:(ih-min(iw\\,ih))/5"
     try:    # 按人脸放大到头肩：正方形边长 = 脸高 × 2.3，脸在中间偏上（脸的位置是 真人.py 按档案里的「脸」算好的；没有就用整张）
-        nx, ny, nw, nh = json.loads(Path(str(talk_mp4) + '.脸.json').read_text())
+        nx, ny, nw, nh = json.loads(Path(str(talk_mp4) + '.脸.json').read_text(encoding='utf-8'))
         w, h = map(int, subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', str(talk_mp4)],
                                        capture_output=True, text=True, check=True).stdout.strip().split(','))
         fx, fy, fw, fh = nx * w, ny * h, nw * w, nh * h; s = int(min(w, h, fh * 2.3))
@@ -149,7 +149,7 @@ if SHAPE is None:
 # ---------- 底图：嘴 4 种 × 睁眼 / 闭眼 ----------
 R = T['r']; SZ = 2 * R
 tmp = Path(tempfile.mkdtemp(prefix='导师_'))
-(tmp / 'look.json').write_text(json.dumps(LOOK, ensure_ascii=False))
+(tmp / 'look.json').write_text(json.dumps(LOOK, ensure_ascii=False), encoding='utf-8')
 _r = subprocess.run(['node', str(HERE / '形象.mjs'), str(tmp / 'look.json'), str(tmp), str(SZ)], capture_output=True, text=True)
 if _r.returncode: sys.exit(f'画卡通形象失败：{_r.stderr[-400:]}')
 NOTE += [l[3:] for l in _r.stdout.splitlines() if l.startswith('提醒：')]

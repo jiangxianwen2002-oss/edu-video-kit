@@ -10,42 +10,60 @@ lesson.json 里每句给 id 和计划开始时刻 at（秒，可省略）：
 输出：
   build/timeline.json  每句 {id, show, at, start, end}：start/end 是真正开口和说完的秒数，画面和字幕都按它走
   build/narration.wav  48 kHz 单声道，长度正好等于 --dur
-如果最后一句在片尾之后才说完，会打印提醒并以非 0 退出，请调整 at 或片长。
-旁白偏满（说话时间超过全片 75%，或全片平均每秒超过 3.3 字）也会打印提醒并以非 0 退出：学生跟不上，请删句子或缩短句子（片长没定死的，也可以加长片长）。
+--dur 是目标片长；--max 是最多能放宽到的片长（不写就等于 --dur，片长定死）。
+内容需要时（最后一句说完要留 1 秒收尾；旁白偏满：说话超过全片 75%，或平均每秒超过 3.3 字，英文一个词按 1.5 字算），
+片长自动放宽，最多到 --max，并打印一句提醒；放宽到 --max 还放不下，就以非 0 退出，并说还要删多少字：学生跟不上，请删句子或缩短句子。
 """
-import argparse, json, re, sys, wave
+import argparse, json, math, re, sys, wave
 from pathlib import Path
 import numpy as np
 
 SR = 48000
 MAX_SPEAK, MAX_CPS = 0.75, 3.3   # 和交付说明标红的线一致
 ap = argparse.ArgumentParser()
-ap.add_argument("lesson"); ap.add_argument("timing"); ap.add_argument("--dur", type=float, required=True)
+ap.add_argument("lesson"); ap.add_argument("timing"); ap.add_argument("--dur", type=float, required=True); ap.add_argument("--max", type=float)
 ap.add_argument("--out", default="build"); ap.add_argument("--gap", type=float, default=0.25)
 a = ap.parse_args()
 
 plan = {l["id"]: l for l in json.loads(Path(a.lesson).read_text(encoding="utf-8"))["lines"]}
 tim = json.loads(Path(a.timing).read_text(encoding="utf-8"))["lines"]
-track = np.zeros(int(round(a.dur * SR)), np.float32)
-rows, prev_end, bad = [], -1e9, False
+rows, prev_end, clips = [], -1e9, []
 for t in tim:
     p = plan.get(t["id"], {})
     at = max(float(p.get("at", 0.0)), prev_end + a.gap - t["onset"])
     with wave.open(t["wav"]) as w:
-        clip = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768
-    i0 = int(round(at * SR)); seg = clip[: max(0, len(track) - i0)]
-    track[i0:i0 + len(seg)] += seg
+        clips.append((at, np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768))
     start, end = round(at + t["onset"], 3), round(at + t["offset"], 3)
-    if end > a.dur: bad = True; print(f"提醒：{t['id']} 在 {end} 秒才说完，超过片长 {a.dur} 秒", file=sys.stderr)
     rows.append({"id": t["id"], "show": t.get("show", t["say"]), "at": round(at, 3), "start": start, "end": end})
     prev_end = end
+
+
+def 字数(say):
+    """汉字一个算 1 字，英文单词或数字一个算 1.5 字（大约它的音节数）"""
+    return len(re.findall(r"[\u3400-\u9fff]", say)) + 1.5 * len(re.findall(r"[A-Za-z0-9]+", say))
+
+
+TAIL = 1.0
 speak = sum(max(0.0, t["offset"] - t["onset"]) for t in tim)
-chars = sum(len(re.sub(r'[\s，。？！、,.?!：:；;“”"‘’（）()《》—…-]', '', t.get("say", ""))) for t in tim)
-if a.dur > 0 and (speak / a.dur > MAX_SPEAK or chars / a.dur > MAX_CPS):
-    bad = True
-    print(f"提醒：旁白偏满，说话占全片 {speak / a.dur:.0%}、平均每秒 {chars / a.dur:.1f} 字（上限 {MAX_SPEAK:.0%}、{MAX_CPS} 字），学生跟不上；删句子或缩短句子（片长没定死的也可以加长片长）后重跑", file=sys.stderr)
+chars = sum(字数(t.get("say", "")) for t in tim)
+last = rows[-1]["end"] if rows else 0.0
+cap = max(a.max or a.dur, a.dur)
+need = max(a.dur if last <= a.dur else last + TAIL, speak / MAX_SPEAK, chars / MAX_CPS)
+bad = need > cap + 1e-6
+dur = a.dur if need <= a.dur else min(cap, math.ceil(need * 2) / 2)
+if bad:
+    over = max(last + TAIL - cap, speak - MAX_SPEAK * cap, (chars - MAX_CPS * cap) / MAX_CPS)
+    print(f"提醒：放不下。{'最后一句 ' + str(round(last, 1)) + ' 秒才说完、' if last > cap else ''}说话 {speak:.0f} 秒、约 {chars:.0f} 字，"
+          f"{cap:g} 秒的片最多放约 {MAX_CPS * cap:.0f} 字、说 {MAX_SPEAK * cap:.0f} 秒；还要删约 {math.ceil((over + 1) * chars / max(speak, 1)):.0f} 字（超了约 {over:.1f} 秒，多删 1 秒的量更稳）。"
+          f"删句子或缩短句子后重跑（学生跟不上，不要靠加快语速）", file=sys.stderr)
+elif dur > a.dur:
+    print(f"提醒：内容需要，片长从 {a.dur:g} 秒放宽到 {dur:g} 秒（最多 {cap:g} 秒）", file=sys.stderr)
+track = np.zeros(int(round(dur * SR)), np.float32)
+for at, clip in clips:
+    i0 = int(round(at * SR)); seg = clip[: max(0, len(track) - i0)]
+    track[i0:i0 + len(seg)] += seg
 out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-(out / "timeline.json").write_text(json.dumps({"dur": a.dur, "lines": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
+(out / "timeline.json").write_text(json.dumps({"dur": dur, "lines": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
 pcm = (np.clip(track, -1, 1) * 32767).astype("<i2")
 with wave.open(str(out / "narration.wav"), "wb") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())

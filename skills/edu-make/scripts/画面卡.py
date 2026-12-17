@@ -10,8 +10,8 @@ from pathlib import Path
 def picture_card(dd):
     dd = Path(dd)
     tl = dd / 'build/timeline.json'
-    L = json.loads(tl.read_text()).get('lines', []) if tl.exists() else []
-    try: lay = json.loads((dd / 'out/版面.json').read_text())
+    L = json.loads(tl.read_text(encoding='utf-8')).get('lines', []) if tl.exists() else []
+    try: lay = json.loads((dd / 'out/版面.json').read_text(encoding='utf-8'))
     except Exception: lay = {}
     rows = []
     for f in sorted((dd / 'preview/给老师').glob('t*s.png'), key=lambda f: float(f.stem[1:-1])):
@@ -49,7 +49,7 @@ def picture_card(dd):
                     '<div style="display:flex;gap:16px;flex-wrap:wrap">' + ''.join(
                         f'<figure style="margin:0;width:260px"><div style="position:relative;container-type:inline-size">'
                         f'<img src="{f.relative_to(dd)}" style="width:100%;display:block;border-radius:8px">{overlay(f, cap)}</div>'
-                        f'<figcaption style="font-size:15px;line-height:1.5;margin-top:6px">{html.escape(cap)}</figcaption></figure>' for f, t, cap in rows) + '</div>')
+                        f'<figcaption style="font-size:15px;line-height:1.5;margin-top:6px">{html.escape(cap)}</figcaption></figure>' for f, t, cap in rows) + '</div>', encoding='utf-8')
     return '\n'.join(f'{i}. 「{cap}」' for i, (f, t, cap) in enumerate(rows, 1)), [str(f) for f, t, cap in rows], str(page)
 
 

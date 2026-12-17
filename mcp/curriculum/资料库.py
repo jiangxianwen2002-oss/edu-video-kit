@@ -20,7 +20,7 @@ def 配置(键, 默认):
 
 def 百炼key():
     kf = Path(配置('百炼key文件', '~/.dashscope_key')).expanduser()
-    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text().strip() if kf.exists() else '')
+    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text(encoding='utf-8').strip() if kf.exists() else '')
 
 import jieba, numpy as np
 
@@ -202,7 +202,7 @@ class 资料库:
         for key, subj in {'physics': '物理', 'math': '数学', 'chemistry': '化学', 'biology': '生物'}.items():
             f = Path(kg_dir) / f'{key}.json'
             if not f.exists(): continue
-            g = json.loads(f.read_text()); N = {n['id']: n for n in g['nodes']}
+            g = json.loads(f.read_text(encoding='utf-8')); N = {n['id']: n for n in g['nodes']}
             sec_of, ch_of, ev = {}, {}, {}
             for e in g['edges']:
                 if e.get('type') == 'appears_in' and e.get('source') and e.get('target'): sec_of.setdefault(e['source'], e['target'])

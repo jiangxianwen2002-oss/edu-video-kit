@@ -39,7 +39,7 @@ for (const channel of [undefined, 'chrome', 'msedge']) {
   try { const b = await chromium.launch(channel ? { channel } : {}); console.log(channel || 'playwright 自带的 Chromium', b.version()); await b.close(); process.exit(0); } catch (e) {}
 }
 console.log('NONE'); process.exit(1);
-""")
+""", encoding='utf-8')
 try:
     r = subprocess.run(['node', str(probe)], capture_output=True, text=True, timeout=90)
     out = (r.stdout or r.stderr).strip().splitlines()

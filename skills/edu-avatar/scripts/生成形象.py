@@ -22,7 +22,7 @@ def 配置(键, 默认):
 
 def 百炼key():
     kf = Path(配置('百炼key文件', '~/.dashscope_key')).expanduser()
-    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text().strip() if kf.exists() else '')
+    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text(encoding='utf-8').strip() if kf.exists() else '')
 
 ap = argparse.ArgumentParser()
 ap.add_argument('dir'); ap.add_argument('desc'); ap.add_argument('--性别', dest='gender')

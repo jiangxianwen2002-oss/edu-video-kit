@@ -36,10 +36,16 @@ def 配置(键, 默认):
 
 def 百炼key():
     kf = Path(配置('百炼key文件', '~/.dashscope_key')).expanduser()
-    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text().strip() if kf.exists() else '')
+    return os.environ.get('DASHSCOPE_API_KEY') or (kf.read_text(encoding='utf-8').strip() if kf.exists() else '')
 import os
 
 SR = 48000
+
+def 语速(r):
+    """语速写成 0、-5、"5"、"+5%" 都行，统一成 edge-tts 要的 "+5%"。"""
+    if r is None or str(r).strip() == "": return "+0%"
+    try: return f"{round(float(str(r).strip().rstrip('%'))):+d}%"
+    except ValueError: sys.exit(f"语速「{r}」看不懂：写成 +0%、-5% 这种（或直接写数字 0、-5）")
 
 async def synth(text, voice, rate, mp3):
     import edge_tts
@@ -100,10 +106,10 @@ def main():
     only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else set()
     res = {"由": "edu-video/tts.py", "voice": cfg.get("voice"), "rate": cfg.get("rate"), "lines": []}   # 「由」：交付前的检查靠它认出是本 skill 配的音
     for ln in cfg["lines"]:
-        say = ln["say"]; voice = ln.get("voice", cfg.get("voice", 配置("默认配音音色", "zh-CN-XiaoxiaoNeural"))); rate = ln.get("rate", cfg.get("rate", "+0%"))
+        say = ln["say"]; voice = ln.get("voice", cfg.get("voice", 配置("默认配音音色", "zh-CN-XiaoxiaoNeural"))); rate = 语速(ln.get("rate", cfg.get("rate")))
         mp3, wav, meta = out / f"{ln['id']}.mp3", out / f"{ln['id']}.wav", out / f"{ln['id']}.json"
         key = {"say": say, "voice": voice, "rate": rate}
-        cached = meta.exists() and wav.exists() and json.loads(meta.read_text()).get("key") == key
+        cached = meta.exists() and wav.exists() and json.loads(meta.read_text(encoding="utf-8")).get("key") == key
         if not cached or ln["id"] in only:
             for attempt in range(3):                       # the service occasionally drops a request
                 try:
@@ -113,8 +119,8 @@ def main():
                     if attempt == 2: raise
                     print("retry", ln["id"], e)
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(mp3), "-ac", "1", "-ar", str(SR), str(wav)], check=True)
-            meta.write_text(json.dumps({"key": key, "words": words}, ensure_ascii=False))
-        words = json.loads(meta.read_text())["words"]
+            meta.write_text(json.dumps({"key": key, "words": words}, ensure_ascii=False), encoding="utf-8")
+        words = json.loads(meta.read_text(encoding="utf-8"))["words"]
         a = load(wav)
         # speech extent: 10 ms RMS frames above (peak frame - 38 dB)
         fr = a[: len(a) // 480 * 480].reshape(-1, 480); db = 20 * np.log10(np.sqrt((fr ** 2).mean(1)) + 1e-9)
