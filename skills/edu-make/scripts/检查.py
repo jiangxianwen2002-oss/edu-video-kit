@@ -1,4 +1,4 @@
-"""检查：一条片做到哪一步了、前面每一步是不是照这套 Skill 做的。每一步开始前跑一次，交付前 交付.py 也会跑。
+"""检查：一条片做到哪一步了、前面每一步是不是照这套 Skill 做的。edu 下一步、edu 交付都用它（一般不用单独跑）。
 用法：python 检查.py <输出目录> [--到 脚本|平台|画面|后期|核对]   （查到这一步为止，含这一步；不写就查到核对）
 每项打印 ✓ 或 ✗；✗ 下面一行「Fix：」写怎么补。有 ✗ 就退出码 1：先照 Fix 补上，再往下做，不要跳过、不要换别的做法。"""
 import argparse, json, sys
@@ -25,32 +25,32 @@ def check(OUT, upto='核对'):
     if n >= 1:
         f = W / '1_脚本/脚本.md'
         item(f.exists() and ('已校验' in f.read_text() or '未校验' in f.read_text()), '第 1 步 脚本：1_脚本/脚本.md（知识点带「已校验 / 未校验」）',
-             '回第 1 步：按 edu-script 查资料、写 1_脚本/脚本.md')
+             '回第 1 步：按 edu-script 查资料、写 1_脚本/脚本.md（跑 edu 下一步 看要求）')
     if n >= 2:
         pl = [p for p in PLATS if (W / '2_平台' / p / '发布.json').exists() and (W / '2_平台' / p / 'TEACHER_INPUT.md').exists()]
         item(bool(pl), '第 2 步 平台：2_平台/<平台>/TEACHER_INPUT.md 和 发布.json',
-             '回第 2 步：按 edu-platform 写 response.json，再跑它的 拆分.py')
+             '回第 2 步：按 edu-platform 写 2_平台/response.json，再跑 edu 拆分')
     plats = [p for p in PLATS if (W / f'3_{p}').is_dir()]
     if n >= 3:
-        item(bool(plats), '第 3 步：有 3_<平台>/ 目录', '把 2_平台/<平台>/ 整个复制成 3_<平台>/，在里面按 edu-video 做')
+        item(bool(plats), '第 3 步：有 3_<平台>/ 目录', '跑 edu 拆分（决策模式先过第一关、跑 edu 放行 讲法）')
     for p in plats:
         d = W / f'3_{p}'
         if n >= 3:
-            item((d / 'lesson.json').exists(), f'{p} 画面：lesson.json（台词表）', '按 edu-video 第 1 步写 lesson.json')
+            item((d / 'lesson.json').exists(), f'{p} 画面：lesson.json（台词表）', '按 edu-video 写 3_<平台>/lesson.json')
             item(marker(d / 'build/tts/timing.json', 'tts.py') and (d / 'build/narration.wav').exists(),
                  f'{p} 画面：配音是 edu-video 的 tts.py 配的（build/tts/timing.json、build/narration.wav）',
-                 '按 edu-video 第 2 步：python <edu-video>/scripts/tts.py lesson.json build/tts，再跑 铺配音.py。不准用系统自带的配音（如 say）')
+                 '跑 edu 配音 <出> <平台> --时长 <秒>。不准用系统自带的配音（如 say）')
             item((d / 'out/picture.mp4').exists() and marker(str(d / 'out/picture.mp4') + '.json', '渲染.mjs'),
                  f'{p} 画面：out/picture.mp4 是 edu-video 的 渲染.mjs 渲染的',
-                 '按 edu-video：写 index.html、scene.js，跑 预览.mjs 看截图，再跑 渲染.mjs。不准自己写渲染、做幻灯片')
+                 '按 edu-video 写 index.html、scene.js，跑 edu 预览 看截图，再跑 edu 渲染。不准自己写渲染、做幻灯片')
         if n >= 4:
             item((d / 'out/成片.mp4').exists() and marker(str(d / 'out/成片.mp4') + '.json', '压字幕.py') and (d / 'out/成片.srt').exists(),
                  f'{p} 后期：out/成片.mp4 是 edu-subtitle 的 压字幕.py 出的（数字人、配乐之后）',
-                 '按顺序用 edu-avatar 加数字人、edu-music 配乐、edu-subtitle 压字幕（压字幕.py 出 out/成片.mp4）')
+                 '跑 edu 后期 <出> <平台>（数字人 → 配乐 → 字幕一条命令做完）')
         if n >= 5:
             f = d / '核对/出处表.md'
             item(f.exists() and '| 句 |' in f.read_text(), f'{p} 核对：核对/出处表.md',
-                 '按 edu-script「核对成片旁白」写 3_<平台>/核对/出处表.md')
+                 '跑 edu 核对 <出> <平台>，再按 edu-script「核对成片旁白」写 核对/出处表.md')
     return rows
 
 

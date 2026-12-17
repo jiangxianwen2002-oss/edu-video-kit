@@ -11,6 +11,8 @@ description: 教学短视频 edu-make 里的一步（做画面和配音），通
 
 下文 `<skill>` 指本 skill 目录。下文的 `python <脚本>` 用 `uv run --project <仓库> python <脚本>` 运行（`<仓库>` 是本 skill 往上两级、有 `pyproject.toml` 的文件夹，uv 会自动装好要用的包，各系统一样）。配音只用本 skill 的 `tts.py`，画面只用 `渲染.mjs`；不准用系统自带的配音（如 `say`），不准自己写渲染或做幻灯片代替。脚本跑不通就照报错修，修不好就停下说卡在哪。Node 脚本需要 playwright 和 ffmpeg。
 
+**从 edu-make 进来时**（任务目录在 `出片/…/制作过程/3_<平台>/`）：配音、预览、渲染、合成、封面都由 `edu` 的命令跑（`edu 下一步` 会告诉你跑哪条），你只照下面写内容（request.md、response.json、dense_prompt.md、BRIEF.md、SPEC.md、lesson.json、index.html、scene.js、out/版面.json、cover.html），最后那句「成片教学内容暂未审核」不用说。
+
 ## 1. 扩写
 
 读 `<skill>/prompts/enhance_prompt.md` 和 `<skill>/prompts/README.zh-CN.md`。把 `{{USER_INSTRUCTION}}` 换成 `TEACHER_INPUT.md` 的全文，`{{ASSETS_JSON}}` 按任务目录 `assets/` 里真实存在的素材填写（`note` 写老师对它的说法，如「风格参考」；`meta` 用 ffprobe 实测；没有素材就填 `[]`），代入后的完整消息存为 `request.md`。
@@ -52,4 +54,4 @@ description: 教学短视频 edu-make 里的一步（做画面和配音），通
   ```
   只能写这些项（字幕、数字人两个 Skill 认的就是这份清单），不需要的项可以不写，用它们的默认值。字幕区要避开数字人圆：把字幕的「左」「右」收窄到圆的一侧，或者把圆放到字幕带外面。字幕字体要选字全的（思源黑体、思源宋体、霞鹜文楷），缺的字会用 `fonts/NotoSansSC.ttf` 补。
 - `RUN.md`：按顺序写下实际运行的命令、执行目录、解释器、输入输出文件，供手动复做。
-- 最后一句话汇报：成片位置、规格、交付状态「制作完成，成片教学内容暂未审核」。
+- 单独用本 skill 时，最后一句话汇报：成片位置、规格、交付状态「制作完成，成片教学内容暂未审核」。从 edu-make 进来的不说这句，交回 edu-make。

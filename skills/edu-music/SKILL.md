@@ -7,6 +7,8 @@ description: 教学短视频 edu-make 里的一步（配乐），通常由 edu-m
 
 下文的 `python <脚本>` 用 `uv run --project <仓库> python <脚本>` 运行（`<仓库>` 是本 skill 往上两级、有 `pyproject.toml` 的文件夹，uv 会自动装好要用的包，各系统一样）。
 
+**从 edu-make 进来时**：本 skill 由 `edu 后期` 一条命令跑，你只按需求定 `--情绪`、`--曲名`、`--曲子`、`--音量` 或 `--不要配乐`，不用自己跑脚本。
+
 输入：旁白音频（edu-video 的 `build/narration.wav`，和画面一样长）+ 这一版的需求 `TEACHER_INPUT.md`。输出：混好的声音 `混音.wav`，交给字幕 Skill 当「声音」。数字人对口型用的仍是纯旁白，不用这份。
 
 1. **定曲子**：
