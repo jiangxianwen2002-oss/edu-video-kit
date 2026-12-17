@@ -109,6 +109,12 @@ if __name__ == '__main__':
     OUT = Path(a.out).resolve()
     ti = next((p for p in (OUT / '制作过程/2_平台/TEACHER_INPUT.md', OUT / '2_平台/TEACHER_INPUT.md') if p.exists()), OUT / '2_平台/TEACHER_INPUT.md')
     topic = a.topic or (ti.read_text().split('\n')[2].strip() if ti.exists() else OUT.name)
+    sys.path.insert(0, str(Path(__file__).resolve().parent)); from 检查 import check
+    bad = [(w, f) for ok_, w, f in check(OUT) if not ok_]
+    if bad:   # 没照流程做完的不交付：先补
+        print('不能交付：下面这些没做或没照流程做。先照 Fix 补上，再跑交付。')
+        for w, f in bad: print(f'✗ {w}\n    Fix：{f}')
+        sys.exit(3)
     lines, ok, _ = deliver(OUT, topic)
     print('\n'.join(lines))
     print(f'{"全部结束：都做成了" if ok else "有平台没做成"}。给老师的文件在 {OUT / "交付"}')

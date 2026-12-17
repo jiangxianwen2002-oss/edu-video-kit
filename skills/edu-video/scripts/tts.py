@@ -98,7 +98,7 @@ def main():
     cfg = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else set()
-    res = {"voice": cfg.get("voice"), "rate": cfg.get("rate"), "lines": []}
+    res = {"由": "edu-video/tts.py", "voice": cfg.get("voice"), "rate": cfg.get("rate"), "lines": []}   # 「由」：交付前的检查靠它认出是本 skill 配的音
     for ln in cfg["lines"]:
         say = ln["say"]; voice = ln.get("voice", cfg.get("voice", 配置("默认配音音色", "zh-CN-XiaoxiaoNeural"))); rate = ln.get("rate", cfg.get("rate", "+0%"))
         mp3, wav, meta = out / f"{ln['id']}.mp3", out / f"{ln['id']}.wav", out / f"{ln['id']}.json"

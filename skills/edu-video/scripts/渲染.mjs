@@ -33,4 +33,5 @@ fs.writeFileSync(path.join(tmp, '列表.txt'), files.map((f) => `file '${f}'`).j
 const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(tmp, '列表.txt'), '-c', 'copy', out]);
 if (r.status) throw new Error('拼接失败：' + r.stderr);
 fs.rmSync(tmp, { recursive: true, force: true });
+fs.writeFileSync(out + '.json', JSON.stringify({ 由: 'edu-video/渲染.mjs', 帧: total, 段: files.length }));   // 交付前的检查靠它认出是本 skill 渲染的
 console.log(`wrote ${out}（${total} 帧，${files.length} 段，${((Date.now() - t0) / 1000).toFixed(1)} 秒）`);

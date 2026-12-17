@@ -5,7 +5,7 @@ description: 教学短视频 edu-make 里的一步（压字幕），通常由 ed
 
 # 教学短视频字幕压制
 
-下文的 `python <脚本>` 用 `uv run --project <仓库> python <脚本>` 运行（`<仓库>` 是本 skill 往上两级、有 `pyproject.toml` 的文件夹，uv 会自动装好要用的包，各系统一样）。
+下文的 `python <脚本>` 用 `uv run --project <仓库> python <脚本>` 运行（`<仓库>` 是本 skill 往上两级、有 `pyproject.toml` 的文件夹，uv 会自动装好要用的包，各系统一样）。成片只用本 skill 的 `压字幕.py` 出，不要自己用 ffmpeg 拼。
 
 输入：每句的时间表（edu-video 的 `build/timeline.json`：每句的屏上文字和实测起止秒）+ 无字幕画面 + 声音。输出：带字幕、带声音的成片 + 同名 `.srt`。字幕时间跟着配音实测走，不估、不用语音识别重算。
 

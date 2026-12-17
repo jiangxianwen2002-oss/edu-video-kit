@@ -9,7 +9,7 @@ description: 教学短视频 edu-make 里的一步（做画面和配音），通
 
 任务目录（当前目录）里应有 `TEACHER_INPUT.md`：老师的原话，以及平台、尺寸、时长、配音、下游合成要求等事实。照它做；它没写的，按本文件的默认值。
 
-下文 `<skill>` 指本 skill 目录。下文的 `python <脚本>` 用 `uv run --project <仓库> python <脚本>` 运行（`<仓库>` 是本 skill 往上两级、有 `pyproject.toml` 的文件夹，uv 会自动装好要用的包，各系统一样）。Node 脚本需要 playwright 和 ffmpeg。
+下文 `<skill>` 指本 skill 目录。下文的 `python <脚本>` 用 `uv run --project <仓库> python <脚本>` 运行（`<仓库>` 是本 skill 往上两级、有 `pyproject.toml` 的文件夹，uv 会自动装好要用的包，各系统一样）。配音只用本 skill 的 `tts.py`，画面只用 `渲染.mjs`；不准用系统自带的配音（如 `say`），不准自己写渲染或做幻灯片代替。脚本跑不通就照报错修，修不好就停下说卡在哪。Node 脚本需要 playwright 和 ffmpeg。
 
 ## 1. 扩写
 

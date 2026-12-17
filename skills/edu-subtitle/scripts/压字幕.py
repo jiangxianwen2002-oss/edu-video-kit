@@ -231,6 +231,7 @@ chain.append(f'[{prev}]scale=out_range=limited[vout]')     # 输出标准色彩�
 args += ['-filter_complex', ';'.join(chain), '-map', '[vout]', '-map', '1:a', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium',
          '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-c:a', 'aac', '-b:a', '160k', '-shortest', str(out)]
 subprocess.run(args, check=True)
+if not a.srtonly: Path(str(out) + '.json').write_text(json.dumps({'由': 'edu-subtitle/压字幕.py'}, ensure_ascii=False), encoding='utf-8')   # 交付前的检查靠它认出是本 skill 压的成片
 print(f'成片：{out}（{W}×{H}，字体 {Path(font_path).name}、{SZ} 号、{ST["对齐"]}，字幕区 x {L0}–{R0}、y {band[0]} 起、最多 {ML} 行；'
       f'{len(L)} 句 → {len(subs)} 条字幕，拆开的句子{"按逐词时间分" if used_words else "按字数分时间"}；{"烧进画面" if not a.srtonly else "只出 srt"}，{D:.1f} 秒）；另出 {out.with_suffix(".srt").name}')
 for n in NOTE: print('提醒：' + n)
