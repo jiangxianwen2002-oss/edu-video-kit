@@ -52,13 +52,11 @@ soft = a.max is not None   # 片长没定死：跟着内容走，短了缩、长
 need = max(last + TAIL if soft or last > a.dur else a.dur, speak / MAX_SPEAK, chars / MAX_CPS)
 bad = need > cap + 1e-6
 dur = min(cap, math.ceil(need * 2) / 2) if soft or need > a.dur else a.dur
-if bad and speak <= MAX_SPEAK * cap and chars <= MAX_CPS * cap:   # 台词放得下，是 at 排得太松
-    print(f"提醒：最后一句 {last:.1f} 秒才说完，超过最多 {cap:g} 秒；台词本身放得下，是句子之间停得太久：把 lesson.json 里的 at 排紧一点后重跑", file=sys.stderr)
-elif bad:
+if bad:
     over = max(last + TAIL - cap, speak - MAX_SPEAK * cap, (chars - MAX_CPS * cap) / MAX_CPS)
     print(f"提醒：放不下。{'最后一句 ' + str(round(last, 1)) + ' 秒才说完、' if last > cap else ''}说话 {speak:.0f} 秒、约 {chars:.0f} 字，"
-          f"{cap:g} 秒的片最多放约 {MAX_CPS * cap:.0f} 字、说 {MAX_SPEAK * cap:.0f} 秒；还要删约 {math.ceil((over + 1) * chars / max(speak, 1)):.0f} 字（超了约 {over:.1f} 秒，多删 1 秒的量更稳）。"
-          f"删句子或缩短句子后重跑（学生跟不上，不要靠加快语速）", file=sys.stderr)
+          f"{cap:g} 秒的片最多放约 {MAX_CPS * cap:.0f} 字、说 {MAX_SPEAK * cap:.0f} 秒；还要删约 {min(math.ceil((over + 1) * chars / max(speak, 1)), math.ceil(chars)):.0f} 字（超了约 {over:.1f} 秒，多删 1 秒的量更稳）。"
+          f"删句子或缩短句子后重跑，停顿留着（学生要跟得上，不要加快语速、不要压停顿）", file=sys.stderr)
 elif dur < a.dur:
     print(f"片长按内容定为 {dur:g} 秒（目标约 {a.dur:g} 秒）：内容讲完了就收尾，不用为凑时长加内容", file=sys.stderr)
 elif dur > a.dur:
