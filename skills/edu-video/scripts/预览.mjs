@@ -25,6 +25,9 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': types[path.extname(p).toLowerCase()] || 'application/octet-stream' });
   fs.createReadStream(p).pipe(res);
 });
+// 配音的时间表交给页面：window.TIMELINE（原样）、window.LINE.<句id>（start/end/show）、window.DUR。动画按句取时间，不用写死秒数，重配音后自动对上
+const tlFile = path.join(dir, 'build/timeline.json');
+const TL_INIT = fs.existsSync(tlFile) ? `(() => { const t = ${fs.readFileSync(tlFile, 'utf8')}; window.TIMELINE = t; window.LINE = Object.fromEntries(t.lines.map(l => [l.id, l])); window.DUR = t.dur; })();` : '';
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const { chromium } = await import('playwright');
 // 先用 playwright 自带的 Chromium；没装就用电脑上已有的 Chrome、Edge（不用另外下载浏览器）
@@ -50,6 +53,7 @@ const page = await browser.newPage({ viewport: { width: W, height: H }, deviceSc
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const watch = failFast(page);
+if (TL_INIT) await page.addInitScript({ content: TL_INIT });
 await page.goto(`http://127.0.0.1:${server.address().port}/${pageFile}`);
 await waitReady(page, 60000, watch);
 for (const t of times) {

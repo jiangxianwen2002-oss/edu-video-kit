@@ -57,7 +57,7 @@ if bad:
           f"{cap:g} 秒的片最多放约 {MAX_CPS * cap:.0f} 字、说 {MAX_SPEAK * cap:.0f} 秒；还要删约 {math.ceil((over + 1) * chars / max(speak, 1)):.0f} 字（超了约 {over:.1f} 秒，多删 1 秒的量更稳）。"
           f"删句子或缩短句子后重跑（学生跟不上，不要靠加快语速）", file=sys.stderr)
 elif dur > a.dur:
-    print(f"提醒：内容需要，片长从 {a.dur:g} 秒放宽到 {dur:g} 秒（最多 {cap:g} 秒）", file=sys.stderr)
+    print(f"片长按内容定为 {dur:g} 秒（目标约 {a.dur:g} 秒，最多 {cap:g} 秒）。这是正常的，不用为凑 {a.dur:g} 秒删内容", file=sys.stderr)
 track = np.zeros(int(round(dur * SR)), np.float32)
 for at, clip in clips:
     i0 = int(round(at * SR)); seg = clip[: max(0, len(track) - i0)]

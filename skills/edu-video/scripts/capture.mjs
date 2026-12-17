@@ -28,6 +28,9 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': types[path.extname(p).toLowerCase()] || 'application/octet-stream' });
   fs.createReadStream(p).pipe(res);
 });
+// 配音的时间表交给页面：window.TIMELINE（原样）、window.LINE.<句id>（start/end/show）、window.DUR。动画按句取时间，不用写死秒数，重配音后自动对上
+const tlFile = path.join(dir, 'build/timeline.json');
+const TL_INIT = fs.existsSync(tlFile) ? `(() => { const t = ${fs.readFileSync(tlFile, 'utf8')}; window.TIMELINE = t; window.LINE = Object.fromEntries(t.lines.map(l => [l.id, l])); window.DUR = t.dur; })();` : '';
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/${page_}`;
 
@@ -78,6 +81,7 @@ const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 const watch = failFast(page);
 page.on('console', m => { if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && (m.location().url || '').endsWith('/favicon.ico'))) errors.push(m.text()); });   // 系统 Chrome 会自己去要网页图标，404 不算页面出错
+if (TL_INIT) await (page.addInitScript ? page.addInitScript({ content: TL_INIT }) : page.evaluateOnNewDocument(TL_INIT));
 await page.goto(url);
 await waitReady(page, 120000, watch);
 const dur = +opt('dur', 0) || await page.evaluate(() => window.DUR || 0);
