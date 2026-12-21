@@ -16,6 +16,14 @@
 import argparse, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
+# Windows 管道可能默认使用 GBK，无法输出 ✓ / ✗。同时统一后续 Python 子进程的编码。
+if __name__ == '__main__' and sys.platform == 'win32':
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    os.environ['PYTHONUTF8'] = '1'
+    os.environ['PYTHONIOENCODING'] = 'utf-8'
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from 检查 import check, STEPS, PLATS, 记下, 指纹
@@ -285,8 +293,10 @@ def 后期(a):
             if lay.exists(): cmd += ['--版面', 'out/版面.json']
             for k in ('外观', '老师', '位置'):
                 if opt.get(k): cmd += ['--' + k, opt[k]]
+            voice = (json.loads((d / 'lesson.json').read_text(encoding='utf-8')) if (d / 'lesson.json').exists() else {}).get('voice')
+            if voice: cmd += ['--声音', voice]   # 没定形象时按配音的男女挑
             run(cmd, d, '加数字人（导师.py）')
-        keep['数字人'] = sig; video = o / '数字人画面.mp4'; note.append(f'数字人：{opt.get("老师") or opt.get("外观") or "按声音挑的卡通老师"}；叠好数字人的画面 out/数字人画面.mp4')
+        keep['数字人'] = sig; video = o / '数字人画面.mp4'; note.append(f'数字人：{opt.get("老师") or opt.get("外观") or (json.loads((o / "数字人画面.mp4.json").read_text(encoding="utf-8")) if (o / "数字人画面.mp4.json").exists() else {}).get("形象") or "卡通老师"}；叠好数字人的画面 out/数字人画面.mp4')
     else: note.append('数字人：老师不要')
 
     audio = d / 'build/narration.wav'

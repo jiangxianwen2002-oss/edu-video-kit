@@ -1,6 +1,7 @@
 """导师画中画：卡通导师按旁白逐字对口型（配音的逐字时间 + 拼音定嘴型：b/p/m 闭嘴、u/o 圆嘴、a 张大；没有逐字时间就按音量开合），定时眨眼、说话时轻轻点头，叠进画面里的导师圆（默认右下角，按画面尺寸算：竖屏 1080×1920 即圆心 800, 1200、半径 120，避开平台右侧按钮）。
 形象用 DiceBear 的 Micah 画风（作者 Micah Lanier，CC BY 4.0，成片要署名；scripts/形象.mjs 先画 8 张底图：嘴 4 种（闭、半张、张开、圆，半张借用张开）× 睁眼 / 闭眼），这里逐帧挑图、裁圆、叠进画面。只由时间决定画面（可复现）。
-用法：python 导师.py <画面.mp4> <旁白.wav> -o <输出.mp4> [--版面 版面.json] [--位置 圆心x,圆心y,半径] [--外观 预设名 | 外观.json] [--老师 老师档案目录] [--逐词 timing.json]
+用法：python 导师.py <画面.mp4> <旁白.wav> -o <输出.mp4> [--版面 版面.json] [--位置 圆心x,圆心y,半径] [--外观 预设名 | 外观.json] [--老师 老师档案目录] [--声音 配音音色] [--逐词 timing.json]
+--声音：配音用的音色（lesson.json 的 voice：edge-tts 音色名，或老师档案目录）。没给 --外观、档案里也没有外观时，按它的男女挑同性别的第一个预设；查不出男女就用女老师（和默认女声配音一致）。
 --逐词：配音的逐字时间（edu-video 的 build/tts/timing.json；不给就找旁白旁边的 tts/timing.json，再配同目录的 timeline.json 定每句在哪）。找不到或和旁白对不上就按音量开合，并提醒。
 --老师：老师档案目录（老师档案/<名字>/档案.json）。「数字人」里有「照片」就用老师本人的照片（scripts/真人.py，阿里云声动人像 VideoRetalk），有「外观」就画那个卡通形象。单独给的 --外观 优先。
 --版面：画面交的 版面.json，用里面「数字人」的圆心、半径、底色、圈色；里面没有「数字人」（老师不要）就原样复制画面。单独给的 --位置 优先。
@@ -15,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 PRESETS = json.loads((HERE.parent / 'assets/形象预设.json').read_text(encoding='utf-8'))
 ap = argparse.ArgumentParser()
 ap.add_argument('video'); ap.add_argument('audio'); ap.add_argument('-o', '--out', required=True)
-ap.add_argument('--外观', dest='look'); ap.add_argument('--位置', dest='pos'); ap.add_argument('--版面', dest='layout'); ap.add_argument('--老师', dest='teacher'); ap.add_argument('--逐词', dest='words')
+ap.add_argument('--外观', dest='look'); ap.add_argument('--位置', dest='pos'); ap.add_argument('--版面', dest='layout'); ap.add_argument('--老师', dest='teacher'); ap.add_argument('--逐词', dest='words'); ap.add_argument('--声音', dest='voice')
 a = ap.parse_args()
 NOTE = []
 TD = Path(a.teacher) if a.teacher else None
@@ -24,8 +25,20 @@ PROF = json.loads((TD / '档案.json').read_text(encoding='utf-8')) if TD else {
 DIG = PROF.get('数字人') or {}
 PHOTO = TD / DIG['照片'] if DIG.get('照片') and not a.look else None
 if PHOTO and not PHOTO.exists(): NOTE.append(f'老师档案里写的照片 {PHOTO} 不在，先用卡通形象'); PHOTO = None
-SEX = PROF.get('性别')                                              # 档案只写了性别：挑同性别的第一个预设
-a.look = a.look or DIG.get('外观') or next((k for k in PRESETS if SEX and k.startswith(SEX)), next(iter(PRESETS)))
+def 声音性别(v):
+    """配音音色是男是女：老师档案看「性别」，edge-tts 音色查它自带的音色表；查不出返回 None。"""
+    if not v: return None
+    f = Path(v) / '档案.json'
+    if f.exists(): return json.loads(f.read_text(encoding='utf-8')).get('性别')
+    try:
+        import asyncio, edge_tts
+        g = next((x['Gender'] for x in asyncio.run(edge_tts.list_voices()) if x['ShortName'] == v), None)
+    except Exception: g = None
+    return {'Female': '女', 'Male': '男'}.get(g)
+SEX = None if a.look or DIG.get('外观') else PROF.get('性别') or 声音性别(a.voice)   # 没定外观：按档案或配音的男女挑同性别的第一个预设，查不出就用女老师
+if not (a.look or DIG.get('外观') or SEX): NOTE.append(f'看不出配音（{a.voice or "没给"}）是男是女，先用女老师；要换就用 --外观')
+a.look = a.look or DIG.get('外观') or next(k for k in PRESETS if k.startswith(SEX or '女'))
+CHOSE = a.look if isinstance(a.look, str) else '档案里的外观'
 if isinstance(a.look, dict): LOOK = dict(a.look); a.look = ''
 elif TD and a.look not in PRESETS and (TD / a.look).exists(): a.look = str(TD / a.look)    # 档案里写的外观文件相对档案目录
 if a.look:
@@ -83,6 +96,7 @@ if PHOTO:
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', a.video, '-i', str(tmp / 'shadow.png'), '-i', str(talk_mp4), '-loop', '1', '-i', str(tmp / 'mask.png'),
                     '-loop', '1', '-i', str(tmp / 'ring.png'), '-filter_complex', fc, '-map', '[v]', '-an', '-t', f'{D:.3f}',
                     '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-color_range', 'tv', a.out], check=True)
+    Path(a.out + '.json').write_text(json.dumps({'由': 'edu-avatar/导师.py', '形象': f'老师本人照片 {PHOTO.name}'}, ensure_ascii=False), encoding='utf-8')
     print(f'导师画中画：{a.out}（老师本人照片：{PHOTO.name}，{D:.1f} 秒）'); [print('提醒：' + n) for n in NOTE]; sys.exit()
 
 # ---------- 音量包络 → 每帧嘴巴张开程度（0–1） ----------
@@ -190,5 +204,6 @@ subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', a.video, '-i', str(tmp / 's
                 '-filter_complex', f'[0:v][1:v]overlay={x0 - 20}:{y0 - 20}[s];[s][2:v]overlay={x0}:{y0}:shortest=1,scale=out_range=limited[v]', '-map', '[v]', '-an',
                 '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-color_range', 'tv', a.out], check=True)
 talking = float(np.mean([m > 0 for m in SHAPE]))
-print(f'导师画中画：{a.out}（{n} 帧，{len(cache)} 种不同画面，说话帧占 {talking:.0%}，口型{"按逐字时间" if not why else "按音量"}）')
+Path(a.out + '.json').write_text(json.dumps({'由': 'edu-avatar/导师.py', '形象': CHOSE}, ensure_ascii=False), encoding='utf-8')   # 记下用了哪个形象，交付说明照它写
+print(f'导师画中画：{a.out}（形象：{CHOSE}；{n} 帧，{len(cache)} 种不同画面，说话帧占 {talking:.0%}，口型{"按逐字时间" if not why else "按音量"}）')
 for m in NOTE: print('提醒：' + m)

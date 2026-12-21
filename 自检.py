@@ -2,6 +2,14 @@
 用法：uv run --project <本仓库> python <本仓库>/自检.py     （uv 第一次会自动装好 Python 和 Python 包）"""
 import importlib, importlib.util, json, os, platform, shutil, subprocess, sys, tempfile
 from pathlib import Path
+# Windows 管道可能默认使用 GBK，无法输出 ✓ / ✗。同时统一后续 Python 子进程的编码。
+if __name__ == '__main__' and sys.platform == 'win32':
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='backslashreplace')
+    os.environ['PYTHONUTF8'] = '1'
+    os.environ['PYTHONIOENCODING'] = 'utf-8'
+
 
 ROOT = Path(__file__).resolve().parent
 SYS = platform.system()
@@ -41,7 +49,7 @@ for (const channel of [undefined, 'chrome', 'msedge']) {
 console.log('NONE'); process.exit(1);
 """, encoding='utf-8')
 try:
-    r = subprocess.run(['node', str(probe)], capture_output=True, text=True, timeout=90)
+    r = subprocess.run(['node', str(probe)], capture_output=True, encoding='utf-8', errors='replace', timeout=90)
     out = (r.stdout or r.stderr).strip().splitlines()
     if r.returncode == 0: ok({'chrome': '用电脑上的 Chrome', 'msedge': '用电脑上的 Edge'}.get(out[-1].split()[0], out[-1].rsplit(' ', 1)[0]) + f'（{out[-1].split()[-1]}）')
     elif 'Cannot find' in (r.stderr or '') or 'ERR_MODULE_NOT_FOUND' in (r.stderr or ''): no('Node 包没装', f'npm install --prefix "{ROOT}"（约 10 秒）')
@@ -54,7 +62,7 @@ if importlib.util.find_spec('edge_tts') is None: tip('edge-tts 还没装，装�
 else:
   try:
     d = Path(tempfile.mkdtemp())
-    r = subprocess.run([sys.executable, '-m', 'edge_tts', '--voice', 'zh-CN-XiaoxiaoNeural', '--text', '你好', '--write-media', str(d / 'a.mp3')], capture_output=True, text=True, timeout=60)
+    r = subprocess.run([sys.executable, '-m', 'edge_tts', '--voice', 'zh-CN-XiaoxiaoNeural', '--text', '你好', '--write-media', str(d / 'a.mp3')], capture_output=True, encoding='utf-8', errors='replace', timeout=60)
     if r.returncode == 0 and (d / 'a.mp3').stat().st_size > 1000: ok('能配音')
     else: no('配音连不上', '检查网络（配音用的是微软的在线朗读服务）；网络没问题的，多半是 agent 限制了联网（有的 agent 默认不让命令联网，如 Codex 的沙箱），请在它的设置里允许联网')
   except Exception as e: no(f'配音连不上（{type(e).__name__}）', '检查网络（配音用的是微软的在线朗读服务）；网络没问题的，多半是 agent 限制了联网（有的 agent 默认不让命令联网，如 Codex 的沙箱），请在它的设置里允许联网')
