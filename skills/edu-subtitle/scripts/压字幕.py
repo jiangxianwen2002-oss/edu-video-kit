@@ -131,13 +131,13 @@ def cards(t):
         for x in pieces(c.strip()):
             if x: i = t.find(x, pos); parts.append([x, i, False]); pos = i + len(x)
         if c.endswith('\n') and parts: parts[-1][2] = True
-    lines, cur, s0 = [], '', 0
+    lines, s0, end = [], None, 0      # 一行取原句里从 s0 到 end 的原文，小句之间的空格（英文）照留
     for p, i, brk in parts:
-        if cur and wlen(cur + p) > N: lines.append((cur, s0)); cur = ''
-        if not cur: s0 = i
-        cur += p
-        if brk: lines.append((cur, s0)); cur = ''
-    if cur: lines.append((cur, s0))
+        if s0 is not None and wlen(t[s0:i + len(p)]) > N: lines.append((t[s0:end], s0)); s0 = None
+        if s0 is None: s0 = i
+        end = i + len(p)
+        if brk: lines.append((t[s0:end], s0)); s0 = None
+    if s0 is not None: lines.append((t[s0:end], s0))
     out = []
     for k in range(0, len(lines), ML):
         grp = lines[k:k + ML]; i0 = grp[0][1]; i1 = grp[-1][1] + len(grp[-1][0])
