@@ -30,16 +30,16 @@ TRAD, SIMP = '們這個說學會時為來過還點與對應體國實現經處發
 
 
 def 语言(d):
-    """片子的语言：先看配音音色（zh-HK / zh-TW 繁体，en- 英文，其余简体），音色看不出（如老师复刻的声音）就看台词用的字。"""
+    """片子的语言：英文音色（en-）是英文；其余看屏上的字（简体还是繁体，普通话配繁体字幕也算繁体），没有中文的是英文，看不出的按音色（zh-HK / zh-TW 繁体，其余简体）。"""
     try: L = json.loads((d / 'lesson.json').read_text(encoding='utf-8'))
     except Exception: return '简'
     v = str(L.get('voice') or '')
-    if re.match(r'zh-(HK|TW)', v): return '繁'
     if v.startswith('en-'): return 'en'
-    if v.startswith('zh-'): return '简'
-    s = ''.join(str(x.get('show') or '') + str(x.get('say') or '') for x in L.get('lines', []))
-    if not re.search(r'[\u3400-\u9fff]', s): return 'en' if re.search(r'[A-Za-z]', s) else '简'
-    return '繁' if sum(s.count(c) for c in TRAD) > sum(s.count(c) for c in SIMP) else '简'
+    s = ''.join(str(x.get('show') or x.get('say') or '') for x in L.get('lines', []))
+    t, j = sum(s.count(c) for c in TRAD), sum(s.count(c) for c in SIMP)
+    if t != j: return '繁' if t > j else '简'
+    if not re.search(r'[\u3400-\u9fff]', s) and re.search(r'[A-Za-z]', s): return 'en'
+    return '繁' if re.match(r'zh-(HK|TW)', v) else '简'
 
 
 def 译出处表(md, lang):
