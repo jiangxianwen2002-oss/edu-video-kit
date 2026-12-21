@@ -28,6 +28,44 @@ SRC = {'繁': {'出处表': '出處表', '句': '句', '旁白': '旁白', '类�
               '已验算': 'Worked out', '矛盾': 'Contradiction', '算错': 'Wrong working', '拿不准': 'Unsure', '无': 'None'}}
 TRAD, SIMP = '們這個說學會時為來過還點與對應體國實現經處發後裏麼嘅係', '们这个说学会时为来过还点与对应体国实现经处发后里么'
 
+# 「出处 / 说明」一栏里有三类字：资料自己的字（书名、章节名、原句）照原文不动；agent 自己写的说明按 edu-script 的规矩已是片子的语言；
+# 剩下的是我们自己的定位格式——课标 MCP 拼出来的「第N页」「条目 N」、edu-script 模板里的「第 N 张 / 段」「模型补充（未经核查）」，
+# 和表头一样是固定词，交付时按格式（不是逐字）换成片子的语言；英文表里夹在非中文之间的全角标点也是格式，换成半角。
+_NUM = r'[\d?？]+(?:\s*[–\-~～至到、,，]\s*\d+)*'
+_LOC = re.compile(rf'第(\s*)({_NUM})(\s*)([页頁张張段])')
+_ENT = re.compile(r'(?:条目|條目)(?=\s*(?:编号|編號)?\s*[:：]?\s*\d)')
+_ADD = re.compile(r'模型(?:补充|補充)[（(]未(?:经|經)核查[)）]')
+LOC = {'简': {'页': '页', '頁': '页', '张': '张', '張': '张', '段': '段'}, '繁': {'页': '頁', '頁': '頁', '张': '張', '張': '張', '段': '段'}}
+LOC_EN = {'页': ('p.', 'pp.'), '頁': ('p.', 'pp.'), '张': ('image', 'images'), '張': ('image', 'images'), '段': ('para.', 'paras.')}
+ENT = {'简': '条目', '繁': '條目', 'en': 'entry'}
+ADD = {'简': '模型补充（未经核查）', '繁': '模型補充（未經核查）', 'en': 'Model addition (not checked)'}
+_HAN = re.compile(r'[\u3400-\u9fff]')
+
+
+def 译出处(s, lang):
+    """出处 / 说明 一格里的定位格式换成片子的语言，资料原文和说明不动"""
+    if lang == 'en':
+        def loc(m):
+            n = re.sub(r'\s*[–\-~～至到]\s*', '–', m.group(2)).replace('？', '?')
+            n = re.sub(r'\s*[、,，]\s*', ', ', n)
+            one, many = LOC_EN[m.group(4)]
+            return (many if re.search(r'[–,]', n) else one) + ' ' + n
+        s = _LOC.sub(loc, s)
+    else:
+        s = _LOC.sub(lambda m: f'第{m.group(1)}{m.group(2)}{m.group(3)}{LOC[lang][m.group(4)]}', s)
+    s = _ADD.sub(ADD[lang], _ENT.sub(ENT[lang], s))
+    if lang == 'en':   # 括号里没有汉字的全角括号、两边最近的字都不是汉字的全角标点（我们拼格式用的）→ 半角；挨着中文书名、原句的不动
+        s = re.sub(r'（([^（）]*)）', lambda m: m.group(0) if _HAN.search(m.group(1)) else f' ({m.group(1)})', s)
+        out = list(s)
+        for i, ch in enumerate(s):
+            if ch not in '；、，：': continue
+            l = next((c for c in reversed(s[:i]) if c.isalnum()), '')
+            r = next((c for c in s[i + 1:] if c.isalnum()), '')
+            if not _HAN.match(l) and not _HAN.match(r):
+                out[i] = {'；': '; ', '、': ', ', '，': ', ', '：': ': '}[ch]
+        s = re.sub(r'\(\s+', '(', re.sub(r' {2,}', ' ', ''.join(out))).replace(' )', ')')
+    return s
+
 
 def 语言(d):
     """片子的语言：英文音色（en-）是英文；其余看屏上的字（简体还是繁体，普通话配繁体字幕也算繁体），没有中文的是英文，看不出的按音色（zh-HK / zh-TW 繁体，其余简体）。"""
@@ -43,7 +81,7 @@ def 语言(d):
 
 
 def 译出处表(md, lang):
-    if lang not in SRC: return md
+    if lang not in SRC: return md   # 简体片：MCP 和模板本来就是简体，原样交
     m, out = SRC[lang], []
     for r in md.splitlines():
         if r.startswith('#'): r = r.replace('出处表：', m['出处表'] + ('：' if lang == '繁' else ': '), 1).replace('出处表', m['出处表'], 1)
@@ -55,7 +93,9 @@ def 译出处表(md, lang):
             if len(c) >= 4:
                 c = [x.strip() for x in c]
                 if c[0] == '句': c = [m.get(x, x) for x in c]                      # 表头
-                else: c[2], c[3] = m.get(c[2], c[2]), m.get(c[3], c[3])           # 类别、状态
+                else:
+                    c[2], c[3] = m.get(c[2], c[2]), m.get(c[3], c[3])            # 类别、状态
+                    if len(c) >= 5: c[4] = 译出处(c[4], lang)                    # 出处里的定位格式
                 r = '| ' + ' | '.join(x.replace('\x00', '\\|') for x in c) + ' |'
         out.append(r)
     return '\n'.join(out) + ('\n' if md.endswith('\n') else '')
@@ -139,7 +179,7 @@ def deliver(OUT, 课题, plats=None):
                 if r.startswith('| l') and len(c) > 1: rows[c[0]] = c[1].replace('\x00', '|')
                 if r.startswith('| l') and len(c) > 4 and c[3] == '已校验':
                     m = re.search(r'《[^》]+》|[^\s|（(，。；;：:]*?[一二三四五六七八九]年级[上下]册', c[4])   # 教材「人教版数学八年级下册」或老师的文件《…》
-                    name = m.group(0) if m else (c[4].split()[0] if '条目' in c[4] else '')   # 老师存进库的资料：出处开头就是资料名
+                    name = m.group(0) if m else (c[4].split()[0] if re.search('条目|條目', c[4]) else '')   # 老师存进库的资料：出处开头就是资料名
                     if name and name not in srcs: srcs.append(name)
             if srcs: lines.append('- 已校验的出处：' + '；'.join(srcs[:4]))
             if cnt.get('已验算'): lines.append(f'- 例子和推算：{cnt["已验算"]} 处都验算过')
