@@ -26,7 +26,7 @@ if __name__ == '__main__' and sys.platform == 'win32':
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from 检查 import check, STEPS, PLATS, 记下, 指纹
+from 检查 import check, STEPS, PLATS, 记下, 指纹, 第二步平台, 第三步平台
 
 ME = Path(__file__).resolve()
 
@@ -123,7 +123,7 @@ def 下一步(a):
     if dec and not g.get('讲法'):
         return say('现在：决策模式第一关（讲法）。按 edu-make 的「决策模式的两个关卡」把 2_平台/<平台>/方案卡.md 给老师看、问 待定.json 的题。',
                    f'老师放行后跑：{EDU} 放行 "{out}" 讲法；老师要改就照 edu-platform「收到老师的选择」改好，再问一次。')
-    plats = [p for p in PLATS if (w / f'3_{p}').is_dir()]
+    plats = 第三步平台(w)
     if not plats:
         return say(f'还没有 3_<平台>/：跑 {EDU} 拆分 "{out}"')
     if getattr(a, '平台', None):   # 子代理只管自己那个平台
@@ -171,7 +171,7 @@ IMG = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'}
 
 def 开工画面(out):
     w = W(out)
-    for p in PLATS:
+    for p in 第二步平台(w):
         s, d = w / '2_平台' / p, w / f'3_{p}'
         if (s / '发布.json').exists() and not d.exists():
             shutil.copytree(s, d)

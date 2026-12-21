@@ -5,7 +5,14 @@ import argparse, hashlib, json, sys
 from pathlib import Path
 
 STEPS = ['脚本', '平台', '画面', '后期', '核对']
-PLATS = ['抖音', 'B站', '小红书']
+PLATS = ['抖音', 'B站', '小红书']   # 默认三个平台排前面；老师点的别的平台（快手、YouTube…）按目录名认
+
+
+def 排平台(names): return sorted(set(names), key=lambda p: (PLATS.index(p) if p in PLATS else len(PLATS), p))
+def 第二步平台(W):   # 2_平台/<平台>/ 里拆好了的
+    s = W / '2_平台'
+    return 排平台(d.name for d in s.iterdir() if d.is_dir() and (d / '发布.json').exists() and (d / 'TEACHER_INPUT.md').exists()) if s.is_dir() else []
+def 第三步平台(W): return 排平台(d.name[2:] for d in W.glob('3_*') if d.is_dir())
 
 
 def 指纹(d, *pats):
@@ -54,10 +61,10 @@ def check(OUT, upto='核对'):
         item(f.exists() and (any(k in f.read_text(encoding='utf-8') for k in ('已校验', '未校验'))), '第 1 步 脚本：1_脚本/脚本.md（知识点带「已校验 / 未校验」）',
              '回第 1 步：按 edu-script 查资料、写 1_脚本/脚本.md（跑 edu 下一步 看要求）')
     if n >= 2:
-        pl = [p for p in PLATS if (W / '2_平台' / p / '发布.json').exists() and (W / '2_平台' / p / 'TEACHER_INPUT.md').exists()]
+        pl = 第二步平台(W)
         item(bool(pl), '第 2 步 平台：2_平台/<平台>/TEACHER_INPUT.md 和 发布.json',
              '回第 2 步：按 edu-platform 写 2_平台/response.json，再跑 edu 拆分')
-    plats = [p for p in PLATS if (W / f'3_{p}').is_dir()]
+    plats = 第三步平台(W)
     if n >= 3:
         item(bool(plats), '第 3 步：有 3_<平台>/ 目录', '跑 edu 拆分（决策模式先过第一关、跑 edu 放行 讲法）')
     for p in plats:
