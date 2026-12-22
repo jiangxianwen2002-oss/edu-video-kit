@@ -12,7 +12,10 @@
 输出：成片.mp4、同名 .srt；最后一行汇报用的字体样式、几句拆成几条，以及要注意的提醒"""
 import argparse, difflib, json, re, subprocess, sys, tempfile
 from pathlib import Path
+import jieba
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+jieba.setLogLevel(60)
 
 HERE = Path(__file__).resolve().parent
 PUNCT = '，。！？；：、,.!?;:'
@@ -115,20 +118,38 @@ def clauses(t):
             out.append(cur); cur = ''
     return out + ([cur] if cur.strip() else [])
 
-def pieces(p):
-    """没有标点又超过一行的小句：切成几段差不多长的，不切开字母数字和括号"""
-    out, no = [], keep(p)
+TAIL = '的地得了着过過吗嗎呢吧啊呀嘛啦喇嘅咗㗎架噃囉啫'   # 跟在前一个字后面的助词，不放在行首
+def 词中间(t, words=()):
+    """断在这里会把一个中文词切开的位置：分词工具认出的词，加上配音自己分的词（两边各有认不出的，合起来用）"""
+    no = {k for k in range(1, len(t)) if t[k] in TAIL}
+    spans, pos = [], 0
+    for w in jieba.cut(t): spans.append((pos, len(w))); pos += len(w)
+    pos = 0
+    for w in words:                                   # 配音分的词按先后在屏上文字里找；对不上的（如 150 念成一百五十）跳过
+        i = t.find(w, pos)
+        if i >= 0: spans.append((i, len(w))); pos = i + len(w)
+    for i, n in spans:
+        if re.fullmatch(r'[\u3400-\u9fff]+', t[i:i + n]): no.update(range(i + 1, i + n))
+    return no
+
+def pieces(p, words=()):
+    """没有标点又超过一行的小句：切成几段差不多长的，不切开字母数字、括号和词；实在没有别的地方可断才切词"""
+    out = []
     while wlen(p) > N:
-        c = max(1, round(len(p) / -(-wlen(p) // N)))
-        while c > 1 and c in no: c -= 1
-        out.append(p[:c]); p = p[c:]; no = keep(p)
+        hard = keep(p); soft = hard | 词中间(p, words)
+        n = -(-wlen(p) // N); c = len(p) / n
+        fit = [k for k in range(1, len(p)) if wlen(p[:k]) <= N]
+        ok = [k for k in fit if k not in soft] or [k for k in fit if k not in hard] or [max(1, round(c))]
+        ok = [k for k in ok if wlen(p[k:]) <= N * (n - 1)] or ok   # 不多占行的优先
+        k = min(ok, key=lambda k: abs(k - c) + 1.5 * (p[k - 1:k + 1] in jieba.dt.FREQ))   # 断口两边的字合起来也是个词的（更｜多），附近有别的断点就让开
+        out.append(p[:k]); p = p[k:]
     return out + [p]
 
-def cards(t):
+def cards(t, words=()):
     """一句话 → 几条字幕（每条最多 ML 行）：按标点切成小句，装成每行不超过 N 字宽的行，断行尽量落在标点上。返回 [(行列表, 这条在原句里的起止下标)]"""
     parts, pos = [], 0
     for c in clauses(t.strip()):
-        for x in pieces(c.strip()):
+        for x in pieces(c.strip(), words):
             if x: i = t.find(x, pos); parts.append([x, i, False]); pos = i + len(x)
         if c.endswith('\n') and parts: parts[-1][2] = True
     lines, s0, end = [], None, 0      # 一行取原句里从 s0 到 end 的原文，小句之间的空格（英文）照留
@@ -205,7 +226,7 @@ subs, used_words = [], 0
 for i, s in enumerate(L):
     nxt = L[i + 1]['start'] if i + 1 < len(L) else None
     st, en = max(0, s['start'] - 0.05), min(D, s['end'] + 0.6, nxt - 0.05 if nxt is not None else D)   # 停顿久了字幕先撤，不挂到下一句
-    show = s.get('show') or s.get('say') or ''; cs = cards(show); ct = char_times(s) if len(cs) > 1 else None
+    show = s.get('show') or s.get('say') or ''; cs = cards(show, [w['w'] for w in WORDS.get(s.get('id'), {}).get('words') or []]); ct = char_times(s) if len(cs) > 1 else None
     used_words += bool(ct)
     tot = sum(len(''.join(c)) for c, _, _ in cs) or 1; acc = 0
     for k, (c, i0, i1) in enumerate(cs):            # 拆成几条：有逐词时间按每条第一个字说出的时刻切，没有就按字数分
