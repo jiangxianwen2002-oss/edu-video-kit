@@ -14,6 +14,7 @@ LINES.json:
 "say" is what the voice speaks (numbers spelled out), "show" is the subtitle text (defaults to "say").
 "voice" may also be a teacher profile folder (e.g. "老师档案/王老师") whose 档案.json holds a cloned voice made by
 复刻声音.py; those lines are synthesized with Alibaba Cloud CosyVoice instead of edge-tts (word timings from its word_timestamp_enabled).
+"lang" (yue / en / zh, optional) tells a cloned voice which language to speak; without it the language is read from the whole script.
 
 Writes OUT_DIR/<id>.wav (48 kHz mono) and OUT_DIR/timing.json with, per line: duration, speech onset/offset
 inside the clip (measured from energy), and word boundaries shifted onto the measured onset.
@@ -68,7 +69,16 @@ def teacher(voice, base):
             return s
     return None
 
-async def synth_cosyvoice(text, prof, rate, mp3):
+粤语字 = set("嘅咗喺嗰冇佢哋啲嚟咁唔嘢畀噉")
+
+def 语种(cfg):
+    """复刻的老师声音要告诉服务讲哪种话，不然粤语稿会念成普通话。lines.json 写了 lang（yue / en / zh）就用它，没写就看整篇台词。"""
+    if cfg.get("lang"): return cfg["lang"]
+    t = "".join(ln["say"] for ln in cfg["lines"]); 汉字 = sum("\u4e00" <= c <= "\u9fff" for c in t)
+    if sum(c in 粤语字 for c in t) >= 3: return "yue"
+    return "en" if 汉字 < sum(c.isascii() and c.isalpha() for c in t) / 5 else "zh"
+
+async def synth_cosyvoice(text, prof, rate, mp3, lang="zh"):
     """Alibaba Cloud Model Studio CosyVoice over WebSocket (Beijing). Key: $DASHSCOPE_API_KEY or ~/.dashscope_key."""
     import os, uuid, aiohttp
     key = 百炼key()
@@ -79,7 +89,8 @@ async def synth_cosyvoice(text, prof, rate, mp3):
                                                           headers={"Authorization": f"bearer {key}"}) as ws:
         await ws.send_json({"header": hdr, "payload": {"task_group": "audio", "task": "tts", "function": "SpeechSynthesizer",
             "model": prof["模型"], "parameters": {"text_type": "PlainText", "voice": prof["音色"], "format": "mp3",
-            "sample_rate": 48000, "bit_rate": 128, "rate": speed, "word_timestamp_enabled": True}, "input": {}}})
+            "sample_rate": 48000, "bit_rate": 128, "rate": speed, "word_timestamp_enabled": True,
+            **({} if lang == "zh" else {"language_hints": [lang]})}, "input": {}}})
         sent = {}                                  # 每个句子最新的逐字时间（服务边合成边补全，后到的覆盖先到的）
         with open(mp3, "wb") as f:
             async for m in ws:
@@ -105,16 +116,17 @@ def main():
     out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else set()
     res = {"由": "edu-video/tts.py", "voice": cfg.get("voice"), "rate": cfg.get("rate"), "lines": []}   # 「由」：交付前的检查靠它认出是本 skill 配的音
+    lang = 语种(cfg)
     for ln in cfg["lines"]:
         say = ln["say"]; voice = ln.get("voice", cfg.get("voice", 配置("默认配音音色", "zh-CN-XiaoxiaoNeural"))); rate = 语速(ln.get("rate", cfg.get("rate")))
         mp3, wav, meta = out / f"{ln['id']}.mp3", out / f"{ln['id']}.wav", out / f"{ln['id']}.json"
-        key = {"say": say, "voice": voice, "rate": rate}
+        prof = teacher(voice, Path(sys.argv[1]).resolve().parent)
+        key = {"say": say, "voice": voice, "rate": rate, **({"lang": lang} if prof and lang != "zh" else {})}
         cached = meta.exists() and wav.exists() and json.loads(meta.read_text(encoding="utf-8")).get("key") == key
         if not cached or ln["id"] in only:
             for attempt in range(3):                       # the service occasionally drops a request
                 try:
-                    prof = teacher(voice, Path(sys.argv[1]).resolve().parent)
-                    words = asyncio.run(synth_cosyvoice(say, prof, rate, mp3) if prof else synth(say, voice, rate, mp3)); break
+                    words = asyncio.run(synth_cosyvoice(say, prof, rate, mp3, lang) if prof else synth(say, voice, rate, mp3)); break
                 except Exception as e:
                     if attempt == 2: raise
                     print("retry", ln["id"], e)
