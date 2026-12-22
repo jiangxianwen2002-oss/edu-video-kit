@@ -1,11 +1,11 @@
 """edu：一句话出片的命令行。顺序和工具由它管，agent 只写内容（知识点、台词、网页动画），然后反复跑「下一步」照着做。
 
 用法（都用 uv run --project <仓库> python <本文件> 跑）：
-  开始 "<老师原话>" [--名 短课题] [--平台 抖音] [--附件 文件 …] [--老师 档案目录] [--决策] [--出 目录]   建好出片目录，写好需求
+  开始 "<老师原话>" [--名 短课题] [--平台 抖音] [--时长 秒] [--附件 文件 …] [--老师 档案目录] [--决策] [--出 目录]   建好出片目录，写好需求
   下一步 <出> [平台]               查做到哪了（子代理写上自己的平台，只看这个平台），打印现在要写什么、跑哪条命令（每做完一件事就跑一次）
   拆分 <出>                         平台那步：把 2_平台/response.json 拆成各平台版本（不是决策模式就直接开工画面）
   放行 <出> 讲法 | 画面 <平台>      决策模式：老师在这一关放行后跑
-  配音 <出> <平台> [--时长 秒]      按 lesson.json 配音、铺成旁白（tts.py + 铺配音.py）；时长不写就按需求，老师没定死的内容需要时自动放宽
+  配音 <出> <平台> [--时长 秒]      按 lesson.json 配音、铺成旁白（tts.py + 铺配音.py）；--时长 只在老师后来改了时长时写；老师没定时长的，内容需要时自动放宽
   预览 <出> <平台> [--at 2,10,20] [--给老师]   截图自查（不写 --at 就按台词均匀取几张；决策模式下 --给老师 截给老师看的图）
   渲染 <出> <平台> [--fps 30]       逐帧渲染、合成带声音的画面；有 cover.html 的顺带出封面
   后期 <出> <平台> [数字人、配乐、字幕的选项]   数字人 → 配乐 → 字幕，出 out/成片.mp4
@@ -26,7 +26,7 @@ if __name__ == '__main__' and sys.platform == 'win32':
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from 检查 import check, STEPS, PLATS, 记下, 指纹, 第二步平台, 第三步平台
+from 检查 import check, STEPS, 交付过, 记下, 指纹, 第二步平台, 第三步平台
 
 ME = Path(__file__).resolve()
 
@@ -98,9 +98,10 @@ def 开始(a):
     if names: ti.append('老师给的文件（在 制作过程/附件/ 里）：' + '、'.join(names))
     if a.老师: ti.append(f'老师档案：{Path(a.老师).expanduser().resolve()}（配音用老师本人的声音，数字人用档案里的形象）')
     if a.平台: ti.append(f'要出的平台：{a.平台}')
+    if a.时长: ti.append(f'老师定的时长：{a.时长:g} 秒')
     if a.决策: ti.append('决策模式')
     (w / '2_平台/TEACHER_INPUT.md').write_text('\n'.join(ti) + '\n', encoding='utf-8')
-    print(f'出片目录：{out}\n以后的命令都用这个目录。')
+    print(f'出片目录：{out}\n以后的命令都用这个目录。\n时长：' + (f'老师定的 {a.时长:g} 秒。' if a.时长 else '老师没定，按平台和内容来（其实说了的，配音那条命令加上 --时长 秒）。'))
     下一步(argparse.Namespace(out=str(out), 平台=None))
 
 
@@ -152,7 +153,7 @@ def 下一步(a):
             return say(f'现在：第 5 步 核对（{p}）。', f'先跑：{EDU} 核对 "{out}" {p}', f'再读 {es}/SKILL.md「核对成片旁白」，在 {d}/核对/ 写 出处表.md。写好后跑 {EDU} 下一步 "{out}"')
     if getattr(a, '平台', None):
         return say(f'{a.平台} 的画面、后期、核对都做完了。交回去，由总调度一起交付。')
-    if not (out / '交付').is_dir() or not all((out / '交付' / p / '成片.mp4').exists() for p in plats):
+    if not all(交付过(out, w, p) for p in plats):
         return say('现在：交付。', f'跑：{EDU} 交付 "{out}"，然后照 edu-make「交付」那步跟老师说。')
     say('这条片已经交付。老师要改哪里，按 edu-make「做好以后老师要改」的表重跑对应命令，改完再跑交付。')
 
@@ -200,24 +201,24 @@ def pdir(a):
 
 
 默认片长 = {'抖音': 40, '小红书': 75, 'B站': 120}
-CN = {'半': .5, '一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5}
+定时长 = re.compile(r'^老师定的时长：(\d+(?:\.\d+)?) 秒$', re.M)   # 只由「开始 --时长」「配音 --时长」写；老师话里的时长由 agent 听懂后换成秒数，程序不去原话里找字
 
 
-def 读秒数(text):
-    """从「约40秒」「1分钟」「一分半」「90s」里读出秒数；读不出返回 None。"""
-    m = re.search(r'(\d+(?:\.\d+)?|[半一两二三四五])\s*(?:个)?\s*(分钟|分半钟?|秒钟?|min|s\b)', text)
-    if not m: return None
-    n = float(m.group(1)) if m.group(1)[0].isdigit() else CN[m.group(1)]
-    u = m.group(2)
-    return n * 60 + (30 if u.endswith('半') else 0) if u.startswith('分') or u == 'min' else n
+def 写时长(f, 秒):
+    t = f.read_text(encoding='utf-8'); line = f'老师定的时长：{秒:g} 秒'
+    f.write_text(定时长.sub(line, t) if 定时长.search(t) else t.rstrip() + f'\n\n{line}\n', encoding='utf-8')
 
 
 def 片长(a, d):
-    """目标片长和最多能放宽到多少。老师原话里说了时长的，基本照它（最多多 10%）；没说的（平台默认），内容需要时最多放宽一半。"""
-    老师 = 读秒数(re.sub(r'^.*?# 老师的需求', '', (W(a.out) / '2_平台/TEACHER_INPUT.md').read_text(encoding='utf-8'), flags=re.S).split('老师给的文件')[0])
-    需求 = d / 'TEACHER_INPUT.md'
-    dur = float(a.时长) if a.时长 else 老师 or (读秒数(需求.read_text(encoding='utf-8')) if 需求.exists() else None) or 默认片长.get(a.平台, 60)
-    if 老师: return f'{dur:g}', f'{max(dur, 老师) * 1.1:g}', f'目标 {dur:g} 秒（老师定的，最多 {max(dur, 老师) * 1.1:g} 秒）'
+    """目标片长和最多能放宽到多少。老师定了时长的，照它（最多多 10%）；没定的，用平台那步给这一版定的时长（response.json 的「时长」），内容需要时最多放宽一半。"""
+    if a.时长: 写时长(d / 'TEACHER_INPUT.md', a.时长)
+    for f in (d / 'TEACHER_INPUT.md', W(a.out) / '2_平台/TEACHER_INPUT.md'):   # 只改过这个平台的，以这个平台的为准
+        m = 定时长.search(f.read_text(encoding='utf-8')) if f.exists() else None
+        if m:
+            老师 = float(m.group(1)); return f'{老师:g}', f'{老师 * 1.1:g}', f'目标 {老师:g} 秒（老师定的，最多 {老师 * 1.1:g} 秒）'
+    f = W(a.out) / '2_平台/response.json'
+    版本 = json.loads(f.read_text(encoding='utf-8')).get('版本', []) if f.exists() else []
+    dur = next((v['时长'] for v in 版本 if v.get('平台') == a.平台 and isinstance(v.get('时长'), (int, float)) and v['时长'] > 0), None) or 默认片长.get(a.平台, 60)
     return f'{dur:g}', f'{dur * 1.5:g}', f'目标 {dur:g} 秒（老师没定时长，内容需要时最多放宽到 {dur * 1.5:g} 秒）'
 
 
@@ -339,6 +340,13 @@ def 交付(a):
     sys.exit(r.returncode)
 
 
+def 秒数(s):
+    try: n = float(s)
+    except ValueError: n = 0
+    if not 0 < n < float('inf'): raise argparse.ArgumentTypeError(f'「{s}」不是秒数；写数字，如一分钟写 60')
+    return n
+
+
 def 检查(a):
     rows = check(a.out, a.到); bad = 0
     for ok_, what, fix in rows:
@@ -349,11 +357,11 @@ def 检查(a):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sp = ap.add_subparsers(dest='cmd', required=True)
-    s = sp.add_parser('开始'); s.add_argument('话'); s.add_argument('--名'); s.add_argument('--平台'); s.add_argument('--附件', nargs='+', action='extend'); s.add_argument('--老师'); s.add_argument('--决策', action='store_true'); s.add_argument('--出')
+    s = sp.add_parser('开始'); s.add_argument('话'); s.add_argument('--名'); s.add_argument('--平台'); s.add_argument('--时长', type=秒数); s.add_argument('--附件', nargs='+', action='extend'); s.add_argument('--老师'); s.add_argument('--决策', action='store_true'); s.add_argument('--出')
     s = sp.add_parser('下一步'); s.add_argument('out'); s.add_argument('平台', nargs='?')
     sp.add_parser('拆分').add_argument('out')
     s = sp.add_parser('放行'); s.add_argument('out'); s.add_argument('关', choices=['讲法', '画面']); s.add_argument('平台', nargs='?')
-    s = sp.add_parser('配音'); s.add_argument('out'); s.add_argument('平台'); s.add_argument('--时长')
+    s = sp.add_parser('配音'); s.add_argument('out'); s.add_argument('平台'); s.add_argument('--时长', type=秒数)
     s = sp.add_parser('预览'); s.add_argument('out'); s.add_argument('平台'); s.add_argument('--at'); s.add_argument('--size'); s.add_argument('--给老师', action='store_true')
     s = sp.add_parser('渲染'); s.add_argument('out'); s.add_argument('平台'); s.add_argument('--fps', default='30'); s.add_argument('--size')
     s = sp.add_parser('后期'); s.add_argument('out'); s.add_argument('平台')

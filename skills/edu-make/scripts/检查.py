@@ -27,7 +27,8 @@ def 指纹(d, *pats):
 # 每步用到的输入：edu 跑完一步，把这些文件的指纹记在 build/步骤.json；之后输入变了，这一步做出来的就是旧的
 输入 = {'配音': ('lesson.json',),
        '渲染': ('build/timeline.json', 'build/narration.wav', '*.html', '*.js', '*.css'),
-       '后期': ('out/picture.mp4', 'build/timeline.json', 'build/narration.wav', 'out/版面.json')}
+       '后期': ('out/picture.mp4', 'build/timeline.json', 'build/narration.wav', 'out/版面.json'),
+       '交付': ('out/成片.mp4', 'out/封面.png', '发布.json', '核对/出处表.md')}
 
 
 def 记下(d, step):
@@ -40,6 +41,12 @@ def 过期(d, step):
     f = Path(d) / 'build/步骤.json'
     g = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
     return step in g and g[step] != 指纹(d, *输入[step])
+
+
+def 交付过(OUT, W, p):
+    """这个平台现在这一版交付过没有：看交付时记下的指纹，不看交付出去的文件叫什么（文件名跟着片子的语言变）。交付以后又改了的，算没交付。"""
+    d = Path(W) / f'3_{p}'; f = d / 'build/步骤.json'
+    return (Path(OUT) / '交付' / p).is_dir() and f.exists() and '交付' in json.loads(f.read_text(encoding='utf-8')) and not 过期(d, '交付')
 
 
 def marker(f, who):

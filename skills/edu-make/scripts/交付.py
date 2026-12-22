@@ -10,7 +10,7 @@ import argparse, json, re, shutil, subprocess, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from 检查 import 第三步平台
+from 检查 import 第三步平台, 记下
 
 # ---------- 交付给老师的文件按片子的语言起名 ----------
 NAMES = {'简': ('成片.mp4', '封面.png', '发布文案.md', '出处表.md'),
@@ -190,6 +190,7 @@ def deliver(OUT, 课题, plats=None):
         else: lines.append('- 出处表：**核对没做成**')
         lines.append('')
         extra['成片'][pl] = info
+        记下(d, '交付')
     ok = bool(plats) and all(any((OUT / '交付' / pl / n[0]).exists() for n in NAMES.values()) for pl in plats)
     return lines, ok, extra
 
